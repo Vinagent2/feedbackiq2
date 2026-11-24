@@ -1,3 +1,5 @@
+import { betaEnabled } from "@/lib/beta-access";
+import { InviteForm } from "@/app/beta/forms";
 import Link from "next/link";
 import { GuideLink } from "@/components/guide-link";
 import { listMembers, ROLE_LABEL, initials } from "@/lib/auth";
@@ -83,7 +85,7 @@ export default async function SettingsPage() {
         supabaseActive={mode === "supabase"}
       />
 
-      {platformAdmin && <ProvisionWorkspace provisioned={provisioned} canResetPasswords={mode === "supabase"} />}
+      {platformAdmin && !betaEnabled() && <ProvisionWorkspace provisioned={provisioned} canResetPasswords={mode === "supabase"} />}
 
       <p className="mb-6 rounded-[10px] border border-border bg-surface px-4 py-3 text-[12.5px] text-muted">
         The AI key, Jira and other connections now live in{" "}
@@ -147,7 +149,7 @@ export default async function SettingsPage() {
                   {ROLE_LABEL[u.role] ?? u.role}
                 </span>
               )}
-              {isOwner && u.id !== me?.id && mode === "supabase" && (
+              {isOwner && !betaEnabled() && u.id !== me?.id && mode === "supabase" && (
                 <ResetPasswordButton
                   action={resetMemberPassword}
                   field="id"
@@ -163,7 +165,7 @@ export default async function SettingsPage() {
       </section>
 
       {isOwner ? (
-        <AddTeamMember supabaseActive={mode === "supabase"} />
+        betaEnabled() ? <InviteForm /> : <AddTeamMember supabaseActive={mode === "supabase"} />
       ) : (
         <p className="text-[12.5px] text-muted">Only the workspace owner can add people.</p>
       )}

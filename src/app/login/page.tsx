@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { betaEnabled } from "@/lib/beta-access";
 import { PrivacyLink } from "@/components/privacy-link";
 import { GuideLink } from "@/components/guide-link";
 import { FullLogo } from "@/components/brand";
@@ -19,6 +21,7 @@ export default async function LoginPage() {
         </div>
 
         {mode === "supabase" && <PasswordForm />}
+        {betaEnabled() && <Link href="/beta" className="mt-4 block text-center text-indigo underline">Private beta signup or email sign-in</Link>}
         {mode === "dev" && <DevPicker />}
         {mode === "unconfigured" && <NotConfigured />}
 

@@ -443,3 +443,11 @@ export const aiConfigs = pgTable("ai_configs", {
   rules: jsonb("rules"), // e.g. ["treat 'invoice' as Billing"]
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+export const betaInvitations = pgTable("beta_invitations", {
+  digest: text("digest").primaryKey(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  role: roleEnum("role").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});

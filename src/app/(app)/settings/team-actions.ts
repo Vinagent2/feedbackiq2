@@ -1,5 +1,6 @@
 "use server";
 
+import { betaEnabled } from "@/lib/beta-access";
 import { revalidatePath } from "next/cache";
 import { and, count, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
@@ -35,6 +36,7 @@ export async function createTeamMember(
   _prev: CreateUserState,
   formData: FormData,
 ): Promise<CreateUserState> {
+  if (betaEnabled()) return {error: "Use an invitation link."};
   try {
     const ctx = await requireWorkspace();
     if (ctx.role !== "owner") return { error: "Only the workspace owner can add people." };
@@ -196,6 +198,7 @@ export type ResetPasswordState = { error?: string; ok?: string; temp?: { email: 
  * own the next time they sign in. See lib/password-admin.ts for who may do this.
  */
 export async function resetMemberPassword(_prev: ResetPasswordState, formData: FormData): Promise<ResetPasswordState> {
+  if (betaEnabled()) return {error: "Ask the member to use email sign-in or password recovery."};
   try {
     const ctx = await requireWorkspace();
     if (authMode() !== "supabase" || !isAdminConfigured()) {

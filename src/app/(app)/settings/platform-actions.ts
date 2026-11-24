@@ -1,5 +1,7 @@
 "use server";
 
+import { betaEnabled } from "@/lib/beta-access";
+
 import { revalidatePath } from "next/cache";
 import { and, count, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
@@ -32,6 +34,7 @@ export async function provisionWorkspace(
   _prev: ProvisionState,
   formData: FormData,
 ): Promise<ProvisionState> {
+  if (betaEnabled()) return {error: "Use private beta signup."};
   try {
     const ctx = await requireWorkspace();
     if (!isPlatformAdmin(ctx.user.email)) return { error: "Only the platform owner can do this." };
@@ -304,6 +307,7 @@ export type ResetOwnerState = { error?: string; ok?: string; temp?: { email: str
  * being a tester who forgot theirs. You still never see inside the workspace.
  */
 export async function resetProvisionedOwnerPassword(_prev: ResetOwnerState, formData: FormData): Promise<ResetOwnerState> {
+  if (betaEnabled()) return {error: "Ask the owner to use email sign-in or password recovery."};
   try {
     const ctx = await requireWorkspace();
     if (!isPlatformAdmin(ctx.user.email)) return { error: "Only the platform owner can do this." };

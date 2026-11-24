@@ -342,3 +342,12 @@ ALTER TABLE "audio_files" ENABLE ROW LEVEL SECURITY;
 INSERT INTO "tenants" ("name") VALUES ('Test Environment');
 INSERT INTO "workspaces" ("tenant_id", "name", "description")
 SELECT "id", 'Test Workspace', 'Testing' FROM "tenants" LIMIT 1;
+
+CREATE TABLE IF NOT EXISTS beta_invitations (
+  digest text PRIMARY KEY,
+  workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  email text NOT NULL,
+  role role NOT NULL,
+  expires_at timestamptz NOT NULL
+);--> statement-breakpoint
+ALTER TABLE beta_invitations ENABLE ROW LEVEL SECURITY;
