@@ -90,3 +90,8 @@ export async function resolveAiKey(workspaceId: string): Promise<AiKey> {
   if (!platform) throw new NoAiKeyError("No AI key is configured for this app yet.");
   return { key: platform, source: "platform", provider: "gemini", model: platformModel() };
 }
+
+export function betaTrialKey(): AiKey | null {
+  const key = process.env.BETA_TRIAL_GEMINI_KEY || process.env.GEMINI_API_KEY;
+  return key ? {key, source: "platform", provider: "gemini", model: platformModel()} : null;
+}

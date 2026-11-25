@@ -1,4 +1,7 @@
 import { FirstInsight } from "@/components/first-insight";
+import { trialBalance, TRIAL_ITEMS } from "@/lib/ai/beta-trial";
+import { betaEnabled } from "@/lib/beta-access";
+import { getAiKeyStatus } from "@/lib/ai/workspace-key";
 import Link from "next/link";
 import { and, eq, desc, count, ilike, or, type SQL } from "drizzle-orm";
 import { cleanQuery, likePattern, MIN_QUERY } from "@/lib/search";
@@ -61,6 +64,7 @@ export default async function RegisterPage({
   const fi = schema.feedbackItems;
 
   const wsId = await currentWorkspaceId();
+  const balance = betaEnabled() && !(await getAiKeyStatus(wsId)).hasOwnKey ? await trialBalance(wsId) : null;
   const [{ n: itemsN }] = await db.select({ n: count() }).from(fi).where(and(eq(fi.workspaceId, wsId), eq(fi.reviewStatus, "approved")));
   const [{ n: reviewN }] = await db.select({ n: count() }).from(fi).where(and(eq(fi.workspaceId, wsId), eq(fi.reviewStatus, "needs_review")));
   const [{ n: sourcesN }] = await db.select({ n: count() }).from(schema.sources).where(eq(schema.sources.workspaceId, wsId));
@@ -114,6 +118,7 @@ export default async function RegisterPage({
       )}
 
       {tab === "review" && insight === "1" && <FirstInsight workspaceId={wsId} guideEmpty/>}
+      {balance !== null && <p className="mb-3 text-sm text-muted">Workspace AI trial · {balance} of {TRIAL_ITEMS} feedback items remaining. <Link className="text-indigo underline" href="/integrations">Connect a workspace key</Link></p>}
       {tab === "items" && <ItemsTab q={q} />}
       {tab === "review" && <ReviewTab q={q} />}
       {tab === "sources" && <SourcesTab q={q} />}

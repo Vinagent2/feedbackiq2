@@ -71,6 +71,13 @@
       "when": 1795564800000,
       "tag": "0009_beta_invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795564801000,
+      "tag": "0010_beta_ai_usage",
+      "breakpoints": true
     }
   ]
 }
