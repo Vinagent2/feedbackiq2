@@ -1,5 +1,7 @@
 "use server";
 
+import { outputTrial, reserveTrialItem, releaseTrialItem } from "@/lib/ai/beta-trial";
+import { randomUUID } from "node:crypto";
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { and, count, eq, gt, inArray } from "drizzle-orm";
@@ -15,6 +17,7 @@ export type BriefingState = { ok?: string; error?: string };
 
 /** Starts a briefing: checks everything, saves it as "writing", then does the slow work after replying. */
 export async function createBriefing(_p: BriefingState, fd: FormData): Promise<BriefingState> {
+  let reservation: string | undefined;
   try {
     const ctx = await requireCapability("edit");
     const ws = ctx.workspace;
@@ -50,11 +53,17 @@ export async function createBriefing(_p: BriefingState, fd: FormData): Promise<B
       .where(and(eq(schema.auditEvents.workspaceId, ws.id), eq(schema.auditEvents.action, "ai.audio"), gt(schema.auditEvents.createdAt, new Date(Date.now() - 86_400_000))));
     if (Number(today) >= DAILY_LIMIT) return { error: `This workspace has made ${DAILY_LIMIT} briefings in the last 24 hours, the daily limit. Try again tomorrow.` };
 
-    const ai = await resolveAiKey(ws.id);
-    const voice = await voiceKeyFor(ws.id);
+    const trial = await outputTrial(ws.id, "audio");
+    if (trial && !trial.key) return {error:"Trial provider setup is pending."};
+    const ai = trial?.key ?? await resolveAiKey(ws.id);
+    const voice = trial ? {key: ai.key, source: "platform" as const} : await voiceKeyFor(ws.id);
     const gate = await guardAiRun("ai.audio", ws.id, ctx.user, ai.source);
     if (!gate.ok) return { error: gate.error };
 
+    if (trial) {
+      reservation = await reserveTrialItem(ws.id, randomUUID(), "audio");
+      if (!reservation) throw Error("Briefing request already reserved.");
+    }
     const [row] = await db
       .insert(b)
       .values({
@@ -73,7 +82,7 @@ export async function createBriefing(_p: BriefingState, fd: FormData): Promise<B
     await logAudit({ workspaceId: ws.id, actorId: ctx.user.id, actorLabel: ctx.user.name, action: "briefing.created", entityType: "briefing", entityId: row.id, after: { themes: themeIds.length, nameMode, voice: voice?.source ?? "none" } });
 
     // The slow part (writing + voicing, a minute or two) runs after we've replied.
-    after(() => withAiKey(ai, () => produceBriefing(row.id, ws.id, voice)));
+    after(() => withAiKey(ai, () => produceBriefing(row.id, ws.id, voice, reservation)));
     revalidatePath("/briefings");
     return {
       ok: voice
@@ -81,6 +90,7 @@ export async function createBriefing(_p: BriefingState, fd: FormData): Promise<B
         : "Started — the script is being written. (Voices need a Google Gemini key, so this one will be script only.)",
     };
   } catch (e) {
+    if (reservation) await releaseTrialItem(reservation);
     return { error: (e as Error).message };
   }
 }

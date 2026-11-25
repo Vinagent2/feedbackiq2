@@ -453,6 +453,7 @@ export const betaInvitations = pgTable("beta_invitations", {
 });
 
 export const betaAiUsage = pgTable("beta_ai_usage", {
+  kind: text("kind").default("feedback").notNull(),
   id: uuid("id").primaryKey().defaultRandom(),
   workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, {onDelete: "cascade"}),
   itemId: uuid("item_id").notNull(),

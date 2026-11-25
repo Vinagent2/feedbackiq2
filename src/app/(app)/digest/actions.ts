@@ -1,5 +1,8 @@
 "use server";
 
+import { outputTrial, reserveTrialItem, releaseTrialItem, settleTrialItem } from "@/lib/ai/beta-trial";
+import { randomUUID } from "node:crypto";
+import { withAiKey } from "@/lib/ai/ai-context";
 import { withWorkspaceAi } from "@/lib/ai/with-workspace-ai";
 import { currentAiKey } from "@/lib/ai/ai-context";
 import { revalidatePath } from "next/cache";
@@ -10,11 +13,13 @@ import { guardAiRun } from "@/lib/guard";
 import { requireCapability } from "@/lib/permissions";
 import { loadEmerging } from "@/lib/trend-data";
 
-async function generateDigestInner(): Promise<{ ok: boolean; error?: string }> {
+async function generateDigestInner(fundedWorkspace?: string): Promise<{ ok: boolean; error?: string }> {
+  let reservation: string | undefined;
   try {
     const ctx = await requireCapability("edit");
     const user = ctx.user;
     const ws = ctx.workspace;
+    if (fundedWorkspace && fundedWorkspace !== ws.id) throw Error("Workspace changed. Retry generation.");
     const db = await getDb();
     const fi = schema.feedbackItems;
 
@@ -66,26 +71,40 @@ async function generateDigestInner(): Promise<{ ok: boolean; error?: string }> {
       `Roadmap: under review ${roadmap.review}, planned ${roadmap.planned}, in progress ${roadmap.progress}, shipped ${roadmap.shipped}`,
     ].join("\n");
 
+    if (fundedWorkspace) {
+      reservation = await reserveTrialItem(ws.id, randomUUID(), "digest");
+      if (!reservation) throw Error("Digest request already reserved.");
+    }
     const ai = await generateDigestAi(dataBlock);
 
     const content = { ...ai, quotes, roadmap };
     const now = new Date();
     const weekAgo = new Date(now.getTime() - 7 * 24 * 3600 * 1000);
-    await db.insert(schema.digests).values({
+    await db.transaction(async tx => {
+      if (reservation) await settleTrialItem(tx, ws.id, reservation, 1, "digest");
+      await tx.insert(schema.digests).values({
       workspaceId: ws.id,
       periodStart: weekAgo,
       periodEnd: now,
       content,
+      });
     });
 
     revalidatePath("/digest");
     return { ok: true };
   } catch (e) {
+    if (reservation) await releaseTrialItem(reservation);
     return { ok: false, error: (e as Error).message };
   }
 }
 
 /** Runs on the current workspace's AI key (see lib/ai/with-workspace-ai.ts). */
 export async function generateDigest(): Promise<{ ok: boolean; error?: string }> {
+  const ctx = await requireCapability("edit");
+  const trial = await outputTrial(ctx.workspace.id, "digest");
+  if (trial) {
+    if (!trial.key) return {ok:false, error:"Trial provider setup is pending."};
+    return withAiKey(trial.key, () => generateDigestInner(ctx.workspace.id));
+  }
   return withWorkspaceAi((error) => ({ ok: false, error }), () => generateDigestInner());
 }

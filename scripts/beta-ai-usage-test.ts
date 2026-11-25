@@ -23,6 +23,15 @@ async function main() {
   await db.transaction(tx => settleTrialItem(tx,first.id,final,43));
   await assert.rejects(reserveTrialItem(first.id,randomUUID()));
   assert.equal(await trialBalance(second.id),50);
+  for (const [kind, limit] of [["audio", 2], ["digest", 3]] as const) {
+    for (let i = 0; i < limit; i++) {
+      const token = (await reserveTrialItem(first.id, randomUUID(), kind))!;
+      await assert.rejects(reserveTrialItem(first.id, randomUUID(), kind));
+      await db.transaction(tx => settleTrialItem(tx, first.id, token, 1, kind));
+    }
+    await assert.rejects(reserveTrialItem(first.id, randomUUID(), kind));
+    assert.equal(await trialBalance(second.id, kind), limit);
+  }
   console.log("Passed trial metering, rollback, concurrent duplicate, quota boundary and workspace isolation");
 }
 main().then(() => process.exit(0)).catch(error => {console.error(error);process.exit(1);});
