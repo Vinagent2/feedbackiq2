@@ -23,7 +23,11 @@ export async function betaAction(_state: string, form: FormData): Promise<string
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Enter a valid email address.";
     if (step === "request") {
       if (await maySendCode(email, invite)) {
-        const {error} = await client.auth.signInWithOtp({email});
+        const origin = process.env.BETA_APP_ORIGIN;
+        const emailRedirectTo = origin
+          ? new URL("/beta/confirm?invite=" + encodeURIComponent(invite), origin).toString()
+          : undefined;
+        const {error} = await client.auth.signInWithOtp({email, options: {emailRedirectTo}});
         if (error) return "Email delivery is unavailable. Please try again later.";
       }
       return "If you have access, a sign-in code is on its way. Enter it below.";

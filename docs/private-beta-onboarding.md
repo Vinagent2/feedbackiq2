@@ -6,7 +6,7 @@ Enable PRIVATE_BETA=true only on the isolated beta deployment. BETA_OWNER_EMAILS
 
 Use branch-specific Vercel variables for the isolated Supabase project. Verify the database connection, Auth URL and keys, email sender, AI credentials and outbound integrations before exercising any hosted flows. Apply drizzle/0009_beta_invitations.sql to an existing beta database. For a fresh database clean-setup.sql includes the table. Use a separate bootstrap administrator address. A newly registered workspace requires its own AI key for analysis.
 
-Enable email authentication, new-user signup and email confirmation on the beta Auth project. In both the Confirm signup and Magic Link email templates, include the Supabase template variable `{{ .Token }}` as the code for the tester to enter. Configure custom SMTP for external testers. Configure the recovery email separately with its recovery token hash and the beta /auth/confirm callback. Check that every email uses the preview domain.
+Enable email authentication, new-user signup and email confirmation on the beta Auth project. Set BETA_APP_ORIGIN to the stable preview origin. Allow the preview /beta/confirm callback including its invite query in Auth redirect settings. In both the Confirm signup and Magic Link email templates, use `{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}` as the link target, and include `{{ .Token }}` as the code for manual entry. The callback takes the tester back to the workspace setup or teammate invitation they started. Configure custom SMTP for external testers. Configure the recovery email separately with its recovery token hash and the beta /auth/confirm callback. Check that every email uses the preview domain.
 
 ## Hosted acceptance
 
