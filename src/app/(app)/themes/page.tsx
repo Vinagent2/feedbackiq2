@@ -1,3 +1,4 @@
+import { FirstInsight } from "@/components/first-insight";
 import Link from "next/link";
 import { and, eq } from "drizzle-orm";
 import { currentWorkspaceId } from "@/lib/workspace";
@@ -75,6 +76,7 @@ export default async function ThemesPage() {
         </div>
       </div>
 
+      <FirstInsight workspaceId={wsId}/>
       <div className="mb-5">
         {canEdit && <ConsolidateThemes themeCount={themes.length} />}
       </div>

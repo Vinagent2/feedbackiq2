@@ -1,3 +1,4 @@
+import { FirstInsight } from "@/components/first-insight";
 import Link from "next/link";
 import { and, eq, desc, count, ilike, or, type SQL } from "drizzle-orm";
 import { cleanQuery, likePattern, MIN_QUERY } from "@/lib/search";
@@ -49,9 +50,9 @@ function Chip({ bg, fg, children }: { bg: string; fg: string; children: React.Re
 export default async function RegisterPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; q?: string }>;
+  searchParams: Promise<{ tab?: string; q?: string; insight?: string }>;
 }) {
-  const { tab: rawTab, q: rawQ } = await searchParams;
+  const { tab: rawTab, q: rawQ, insight } = await searchParams;
   const cq = cleanQuery(rawQ);
   const q = cq.length >= MIN_QUERY ? cq : "";
   const info = await getWorkspaceInfo();
@@ -112,6 +113,7 @@ export default async function RegisterPage({
         </div>
       )}
 
+      {tab === "review" && insight === "1" && <FirstInsight workspaceId={wsId} guideEmpty/>}
       {tab === "items" && <ItemsTab q={q} />}
       {tab === "review" && <ReviewTab q={q} />}
       {tab === "sources" && <SourcesTab q={q} />}
