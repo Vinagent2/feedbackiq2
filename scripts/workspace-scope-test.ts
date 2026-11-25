@@ -9,11 +9,11 @@
  * Run: npx tsx scripts/workspace-scope-test.ts
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { posix } from "node:path";
 
 const walk = (d: string): string[] =>
   readdirSync(d).flatMap((f) => {
-    const p = join(d, f);
+    const p = posix.join(d, f);
     return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(p) ? [p] : [];
   });
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");

@@ -55,8 +55,9 @@ export default async function SettingsPage() {
   }
   const others = users.filter((u) => u.id !== me.id).map((u) => u.name);
   // Who this person may reset — see lib/password-admin.ts for why it's strict.
+  const beta = betaEnabled();
   const resetBlocked = new Map<string, string | null>();
-  for (const u of users) {
+  for (const u of beta ? [] : users) {
     const d = canResetPassword({
       actorIsPlatformAdmin: isPlatformAdmin(me.email),
       actorRoleHere: ctx.role,
@@ -68,7 +69,7 @@ export default async function SettingsPage() {
     resetBlocked.set(u.id, d.ok ? null : d.reason);
   }
   const platformAdmin = isPlatformAdmin(me.email);
-  const provisioned = platformAdmin
+  const provisioned = platformAdmin && !beta
     ? (await listProvisioned(me.id)).map((p) => ({ ...p, createdAt: p.createdAt.toISOString() }))
     : [];
 
@@ -85,7 +86,7 @@ export default async function SettingsPage() {
         supabaseActive={mode === "supabase"}
       />
 
-      {platformAdmin && !betaEnabled() && <ProvisionWorkspace provisioned={provisioned} canResetPasswords={mode === "supabase"} />}
+      {platformAdmin && !beta && <ProvisionWorkspace provisioned={provisioned} canResetPasswords={mode === "supabase"} />}
 
       <p className="mb-6 rounded-[10px] border border-border bg-surface px-4 py-3 text-[12.5px] text-muted">
         The AI key, Jira and other connections now live in{" "}
@@ -98,7 +99,7 @@ export default async function SettingsPage() {
 
       <section className="mb-6 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-[var(--shadow)]">
         <h2 className="text-[15px] font-semibold">Sign-in</h2>
-        {mode === "supabase" ? (
+        {beta ? <p className="mt-1 text-sm text-muted">Beta members sign in with an email code. Owners can invite teammates below.</p> : mode === "supabase" ? (
           <p className="mt-1 text-[13px] text-muted">
             <b className="text-emerald">Email and password is active.</b> Accounts are created
             here by the owner — there is no public sign-up.
@@ -110,7 +111,7 @@ export default async function SettingsPage() {
             sharing the link.
           </p>
         )}
-        {mode === "supabase" && !isAdminConfigured() && (
+        {!beta && mode === "supabase" && !isAdminConfigured() && (
           <p className="mt-2 text-[12.5px] text-amber">
             ⚠ Adding people also needs <code className="font-mono">SUPABASE_SERVICE_ROLE_KEY</code>.
           </p>
@@ -149,7 +150,7 @@ export default async function SettingsPage() {
                   {ROLE_LABEL[u.role] ?? u.role}
                 </span>
               )}
-              {isOwner && !betaEnabled() && u.id !== me?.id && mode === "supabase" && (
+              {isOwner && !beta && u.id !== me?.id && mode === "supabase" && (
                 <ResetPasswordButton
                   action={resetMemberPassword}
                   field="id"
@@ -165,7 +166,7 @@ export default async function SettingsPage() {
       </section>
 
       {isOwner ? (
-        betaEnabled() ? <InviteForm /> : <AddTeamMember supabaseActive={mode === "supabase"} />
+        beta ? <InviteForm /> : <AddTeamMember supabaseActive={mode === "supabase"} />
       ) : (
         <p className="text-[12.5px] text-muted">Only the workspace owner can add people.</p>
       )}

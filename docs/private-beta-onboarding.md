@@ -13,3 +13,16 @@ Enable email authentication, new-user signup and email confirmation on the beta 
 Register two allowlisted testers in separate browsers. Verify the email codes, interrupt setup once, and retry. Check that each has one organisation, workspace and owner membership. Invite another email and test acceptance, wrong account, expiry and second use. Exercise password recovery using a mailbox you control.
 
 Import two synthetic sources in team A, analyse and review the items, then inspect the resulting theme and its supporting quotes. Verify team B's screens, writes and export are restricted to team B. Sample exploration is excluded from real-feedback activation. Record external email delivery, account recovery, AI analysis, and isolation results before inviting real customers.
+
+## Measuring the first insight
+
+Insight Hub approves feedback items that support a theme. To count workspaces that reached a theme backed by approved customer feedback, run the following read-only query against the beta database. Seed the beta with empty workspaces. Sample imports are marked on the source.
+
+```sql
+SELECT DISTINCT f.workspace_id
+FROM feedback_items f
+JOIN sources s ON s.id = f.source_id AND s.workspace_id = f.workspace_id
+JOIN themes t ON t.id = f.theme_id AND t.workspace_id = f.workspace_id
+WHERE f.review_status = 'approved'
+  AND coalesce(s.meta->>'sample', 'false') <> 'true';
+```
