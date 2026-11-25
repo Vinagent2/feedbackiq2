@@ -23,12 +23,12 @@ export async function betaAction(_state: string, form: FormData): Promise<string
   if (step === "signup" || step === "signin") {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Enter a valid email address.";
     const password = String(form.get("password") ?? "");
-    const sent = "If your email is eligible, check your inbox and open the confirmation link in this browser. Already registered? Sign in or reset your password.";
+    const sent = "For a new, invited account, open the confirmation email in this browser. Already confirmed your address? Sign in with your existing password or use Reset your password.";
     if (step === "signup") {
       const invalid = checkResetPassword(password, password);
       if (invalid) return invalid;
     }
-    const denied = "Check your email, password and beta invitation.";
+    const denied = "Sign-in failed. Check your beta invitation and password, or use Reset your password.";
     if (!await maySendCode(email, invite)) return step === "signup" ? sent : denied;
     const destination = "/beta" + (invite ? "?invite=" + encodeURIComponent(invite) : "");
     if (step === "signup") {
