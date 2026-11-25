@@ -5,7 +5,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 export async function GET(request: NextRequest) {
   if (!betaEnabled()) return new NextResponse(null, {status: 404});
   const {searchParams, origin} = request.nextUrl;
-  const destination = new URL("/beta?mode=signin", origin);
+  const destination = new URL("/beta/sign-in", origin);
   const invite = searchParams.get("invite");
   if (invite) destination.searchParams.set("invite", invite);
   const hash = searchParams.get("token_hash");

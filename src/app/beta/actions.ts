@@ -23,7 +23,7 @@ export async function betaAction(_state: string, form: FormData): Promise<string
   if (step === "signup" || step === "signin") {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Enter a valid email address.";
     const password = String(form.get("password") ?? "");
-    const sent = "For a new, invited account, open the confirmation email in this browser. Already confirmed your address? Sign in with your existing password or use Reset your password.";
+    const sent = "If your address is eligible for registration, open the confirmation email in this browser to finish.";
     if (step === "signup") {
       const invalid = checkResetPassword(password, password);
       if (invalid) return invalid;
@@ -38,7 +38,7 @@ export async function betaAction(_state: string, form: FormData): Promise<string
       if (invite) callback.searchParams.set("invite", invite);
       const {data, error} = await client.auth.signUp({email, password, options: {emailRedirectTo: callback.href}});
       if (error?.status === 429) return "Too many requests. Please try again later.";
-      if (error && error.code !== "user_already_exists") return "Signup could not finish. Please try again or sign in.";
+      if (error && error.code !== "user_already_exists") return "Signup could not finish. Please try again.";
       if (!data.session) return sent;
     } else {
       const {error} = await client.auth.signInWithPassword({email, password});
