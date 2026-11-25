@@ -1,5 +1,6 @@
 "use server";
 
+import { checkResetPassword } from "@/lib/password";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -19,23 +20,31 @@ export async function betaAction(_state: string, form: FormData): Promise<string
   const {email, invite} = fields(form);
   const step = form.get("step");
   const client = await createSupabaseServerClient();
-  if (step === "request" || step === "verify") {
+  if (step === "signup" || step === "signin") {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Enter a valid email address.";
-    if (step === "request") {
-      if (await maySendCode(email, invite)) {
-        const origin = process.env.BETA_APP_ORIGIN;
-        const emailRedirectTo = origin
-          ? new URL("/beta/confirm?invite=" + encodeURIComponent(invite), origin).toString()
-          : undefined;
-        const {error} = await client.auth.signInWithOtp({email, options: {emailRedirectTo}});
-        if (error) return "Email delivery is unavailable. Please try again later.";
-      }
-      return "If you have access, a sign-in code is on its way. Enter it below.";
+    const password = String(form.get("password") ?? "");
+    const sent = "If your email is eligible, check your inbox and open the confirmation link in this browser. Already registered? Sign in or reset your password.";
+    if (step === "signup") {
+      const invalid = checkResetPassword(password, password);
+      if (invalid) return invalid;
     }
-    const token = String(form.get("code") ?? "").trim();
-    const {error} = await client.auth.verifyOtp({email, token, type: "email"});
-    if (error) return "That code is invalid or expired. Request a new code.";
-    redirect("/beta" + (invite ? "?invite=" + encodeURIComponent(invite) : ""));
+    const denied = "Check your email, password and beta invitation.";
+    if (!await maySendCode(email, invite)) return step === "signup" ? sent : denied;
+    const destination = "/beta" + (invite ? "?invite=" + encodeURIComponent(invite) : "");
+    if (step === "signup") {
+      const origin = process.env.BETA_APP_ORIGIN;
+      if (!origin) return "Beta signup is temporarily unavailable.";
+      const callback = new URL("/beta/confirm", origin);
+      if (invite) callback.searchParams.set("invite", invite);
+      const {data, error} = await client.auth.signUp({email, password, options: {emailRedirectTo: callback.href}});
+      if (error?.status === 429) return "Too many requests. Please try again later.";
+      if (error && error.code !== "user_already_exists") return "Signup could not finish. Please try again or sign in.";
+      if (!data.session) return sent;
+    } else {
+      const {error} = await client.auth.signInWithPassword({email, password});
+      if (error) return denied;
+    }
+    redirect(destination);
   }
   if (step !== "finish") return "Choose a valid action.";
   const {data} = await client.auth.getUser();

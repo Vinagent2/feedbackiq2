@@ -6,6 +6,7 @@ import { betaAction, inviteAction } from "./actions";
 const input = "block w-full rounded border border-border bg-surface p-2 my-2";
 const button = "rounded bg-indigo px-4 py-2 text-white disabled:opacity-60";
 export function BetaForm({email, invite, needsName}: {email?: string; invite: string; needsName: boolean}) {
+  const [signup, setSignup] = useState(true);
   const [address, setAddress] = useState("");
   const [message, action, busy] = useActionState(betaAction, "");
   return <form action={action} className="space-y-3">
@@ -16,9 +17,10 @@ export function BetaForm({email, invite, needsName}: {email?: string; invite: st
       <button className={button} name="step" value="finish" disabled={busy}>{invite ? "Accept invitation" : needsName ? "Create workspace" : "Open workspace"}</button>
     </> : <>
       <label>Email address<input type="email" name="email" value={address} onChange={e => setAddress(e.target.value)} required autoComplete="email" className={input}/></label>
-      <button name="step" value="request" disabled={busy} className={button}>Send email code</button>
-      <label className="block">Code from your email<input name="code" autoComplete="one-time-code" inputMode="numeric" className={input}/></label>
-      <button name="step" value="verify" disabled={busy} className={button}>Verify email</button>
+      <label className="block">Password<input type="password" name="password" required autoComplete={signup ? "new-password" : "current-password"} className={input}/></label>
+      <button name="step" value={signup ? "signup" : "signin"} disabled={busy} className={button}>{signup ? "Create account" : "Sign in"}</button>
+      <button type="button" disabled={busy} className="block underline" onClick={() => setSignup(!signup)}>{signup ? "Already registered? Sign in" : "Create a new account"}</button>
+      <a href="/forgot-password" className="block underline">Reset your password</a>
     </>}
     <p role="status">{message}</p>
   </form>;
