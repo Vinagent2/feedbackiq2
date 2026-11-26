@@ -7,7 +7,7 @@ type ThemeOpt = { id: string; title: string; mentions: number };
 const MAX = 5;
 
 /** Pick themes, length and how names are said, then start a briefing. */
-export function BriefingCreator({ themes, aiNote, dailyLimit, busy }: { themes: ThemeOpt[]; aiNote: string | null; dailyLimit: number; busy: boolean }) {
+export function BriefingCreator({ themes, aiNote, dailyLimit, busy, trial = false }: { trial?: boolean; themes: ThemeOpt[]; aiNote: string | null; dailyLimit: number; busy: boolean }) {
   const [picked, setPicked] = useState<string[]>(themes.slice(0, 3).map((t) => t.id));
   const [names, setNames] = useState("mask");
   const [state, create, creating] = useActionState<BriefingState, FormData>(createBriefing, {});
@@ -43,7 +43,7 @@ export function BriefingCreator({ themes, aiNote, dailyLimit, busy }: { themes: 
           <div className="flex flex-col gap-2">
             <label className={`flex items-center gap-2.5 ${pill(true)}`}>
               <input type="radio" name="length" value="balanced" defaultChecked className="accent-[var(--indigo)]" />
-              <span><b>Balanced</b> <span className="text-muted">· about 4–5 minutes</span></span>
+              <span><b>{trial ? "Short briefing" : "Balanced"}</b> <span className="text-muted">· {trial ? "up to 3 minutes" : "about 4–5 minutes"}</span></span>
             </label>
             <label className={`flex items-center gap-2.5 opacity-60 ${pill(false)}`} title="Coming soon">
               <input type="radio" name="length" value="deep" disabled />

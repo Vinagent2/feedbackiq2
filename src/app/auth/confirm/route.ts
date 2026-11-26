@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
       userId = data.user?.id ?? null;
     } else if (code) {
       const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-      if (error) return fail();
+      if (error || !("redirectType" in data) || data.redirectType !== "recovery") return fail();
       userId = data.user?.id ?? null;
     } else {
       return fail();

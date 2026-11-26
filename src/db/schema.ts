@@ -443,3 +443,21 @@ export const aiConfigs = pgTable("ai_configs", {
   rules: jsonb("rules"), // e.g. ["treat 'invoice' as Billing"]
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+export const betaInvitations = pgTable("beta_invitations", {
+  digest: text("digest").primaryKey(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  role: roleEnum("role").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
+export const betaAiUsage = pgTable("beta_ai_usage", {
+  kind: text("kind").default("feedback").notNull(),
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, {onDelete: "cascade"}),
+  itemId: uuid("item_id").notNull(),
+  units: integer("units").notNull(),
+  reservedAt: timestamp("reserved_at", {withTimezone: true}).defaultNow().notNull(),
+  settled: boolean("settled").default(false).notNull(),
+}, table => [uniqueIndex("beta_ai_usage_workspace_item").on(table.workspaceId, table.itemId)]);

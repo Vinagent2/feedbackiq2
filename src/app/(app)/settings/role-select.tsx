@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState, useOptimistic } from "react";
 import { changeMemberRole, type RoleChangeState } from "./team-actions";
 
 const OPTIONS = [
@@ -14,15 +14,24 @@ const OPTIONS = [
 /** Owner-only: change someone's role in this workspace. Saves on change. */
 export function RoleSelect({ id, name, role }: { id: string; name: string; role: string }) {
   const [state, action, pending] = useActionState<RoleChangeState, FormData>(changeMemberRole, {});
+  const [selectedRole, setSelectedRole] = useOptimistic(role);
   return (
-    <form action={action} className="flex items-center gap-2">
-      <input type="hidden" name="id" value={id} />
+    <div className="flex items-center gap-2">
       <select
         name="role"
-        defaultValue={role}
+        value={selectedRole}
         disabled={pending}
         aria-label={`Role for ${name}`}
-        onChange={(e) => e.currentTarget.form?.requestSubmit()}
+        onChange={(event) => {
+          const nextRole = event.currentTarget.value;
+          const data = new FormData();
+          data.set("id", id);
+          data.set("role", nextRole);
+          startTransition(() => {
+            setSelectedRole(nextRole);
+            action(data);
+          });
+        }}
         className="rounded-[var(--radius-pill)] border border-border bg-[var(--indigo-soft)] px-2 py-0.5 text-[11.5px] font-semibold text-indigo disabled:opacity-50"
       >
         {OPTIONS.map(([v, l]) => (
@@ -31,6 +40,6 @@ export function RoleSelect({ id, name, role }: { id: string; name: string; role:
       </select>
       {state.error && <span className="text-[11px] text-rose">⚠ {state.error}</span>}
       {state.ok && !pending && <span className="text-[11px] text-emerald">✓</span>}
-    </form>
+    </div>
   );
 }

@@ -3,6 +3,7 @@ import { getDb, schema } from "@/db";
 import { aiJson, AiRateLimitError } from "@/lib/ai/client";
 import { speakConversation, type Turn, type VoiceKey } from "@/lib/ai/tts";
 import { decryptSecret } from "@/lib/secret-box";
+import { releaseTrialItem, settleTrialItem } from "@/lib/ai/beta-trial";
 import { durationSec, encodeMp3 } from "@/lib/audio";
 import { initials, scrubNames, type NameMode } from "@/lib/jira";
 import { loadEmerging, loadTrends } from "@/lib/trend-data";
@@ -99,8 +100,8 @@ export async function gatherBriefing(workspaceId: string, themeIds: string[], mo
 
 /* ----------------------------------------------------------------- script */
 
-export function scriptPrompt(themes: ThemeData[], mode: NameMode, length: BriefingLength) {
-  const words = length === "deep" ? "1300 to 1600" : "650 to 800";
+export function scriptPrompt(themes: ThemeData[], mode: NameMode, length: BriefingLength, trial = false) {
+  const words = trial ? "220 to 280" : length === "deep" ? "1300 to 1600" : "650 to 800";
   const data = themes
     .map(
       (t, i) =>
@@ -185,26 +186,37 @@ function friendly(e: unknown): string {
 }
 
 /** Writes the script (on the workspace's AI) and records the voices. Call inside withAiKey. */
-export async function produceBriefing(id: string, workspaceId: string, voice: VoiceKey | null) {
+export async function produceBriefing(id: string, workspaceId: string, voice: VoiceKey | null, reservation?: string) {
   const db = await getDb();
   const b = schema.audioBriefings;
   const where = and(eq(b.workspaceId, workspaceId), eq(b.id, id));
   try {
     const [row] = await db.select().from(b).where(where).limit(1);
-    if (!row) return;
+    if (!row) throw Error("Briefing no longer exists.");
     const mode = row.nameMode as NameMode;
     const { themes, names } = await gatherBriefing(workspaceId, row.themeIds as string[], mode);
     if (!themes.length) throw new Error("Those themes no longer exist.");
-    const script = cleanScript(await aiJson(scriptPrompt(themes, mode, row.length as BriefingLength)), names, mode);
+    const script = cleanScript(await aiJson(scriptPrompt(themes, mode, row.length as BriefingLength, Boolean(reservation))), names, mode);
+    if (reservation) {
+      let wordsLeft = 320;
+      script.turns = script.turns.flatMap(turn => {
+        const words = turn.text.split(/\s+/).slice(0, wordsLeft);
+        wordsLeft -= words.length;
+        return words.length ? [{...turn, text: words.join(" ")}] : [];
+      });
+    }
     await db.update(b).set({ title: script.title, script, status: voice ? "voicing" : "ready" }).where(where);
     if (!voice) return;
     const pcm = await speakConversation(script.turns, voice);
+    if (reservation) pcm.samples = pcm.samples.subarray(0, pcm.rate * 180);
     const mp3 = await encodeMp3(pcm);
     await db.transaction(async (tx) => {
+      if (reservation) await settleTrialItem(tx, workspaceId, reservation, 1, "audio");
       await tx.insert(schema.audioFiles).values({ briefingId: id, workspaceId, mp3 });
       await tx.update(b).set({ status: "ready", hasAudio: true, durationSec: durationSec(pcm), sizeBytes: mp3.length, voiceSource: voice.source }).where(where);
     });
   } catch (e) {
+    if (reservation) await releaseTrialItem(reservation);
     await db.update(b).set({ status: "failed", error: friendly(e) }).where(where).catch(() => {});
   }
 }

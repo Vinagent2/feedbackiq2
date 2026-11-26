@@ -21,6 +21,7 @@ export type ExtractedItem = {
   severity: PriorityT;
   confidence: ConfidenceT;
   theme: string;
+  summary?: string;
 };
 
 const TYPES = ["Feature", "Bug", "UX", "Question", "Praise"];
@@ -69,12 +70,13 @@ Rules:
 - sentiment: exactly one of ${SENTS.join(", ")}
 - severity: exactly one of ${PRIOS.join(", ")} (how urgent/impactful)
 - confidence: your confidence in this entry, one of ${CONFS.join(", ")}
+- summary: a one-sentence description of the suggested theme grounded in the feedback
 - theme: STRONGLY PREFER an existing theme from the list below — reuse is the whole point, since a theme mentioned by ten customers is what tells the team it matters. Only invent a new theme when the point is genuinely about a different part of the product, not merely worded differently. Group related complaints together (e.g. slow loading and slow filtering are both performance). If you do invent one, use a concise Title Case title of 3–5 words, and never return the literal word "NEW".
 
 Existing themes: ${themeTitles.length ? themeTitles.map((t) => `"${t}"`).join(", ") : "(none yet)"}
 Known product areas for context: ${areas.join(", ") || "(none)"}
 
-Return ONLY JSON: {"items":[{"quote":"...","speaker":null,"timestampLabel":null,"type":"...","sentiment":"...","severity":"...","confidence":"...","theme":"..."}]}
+Return ONLY JSON: {"items":[{"quote":"...","speaker":null,"timestampLabel":null,"type":"...","sentiment":"...","severity":"...","confidence":"...","theme":"...","summary":"..."}]}
 Return at most ${MAX_ITEMS_PER_CHUNK} entries. If the text contains no real feedback, return {"items":[]}.
 
 SOURCE:
@@ -113,6 +115,7 @@ export function normaliseItems(raw: unknown): ExtractedItem[] {
       sentiment: pick(r.sentiment, SENTS, "Neutral") as SentimentT,
       severity: pick(r.severity, PRIOS, "Medium") as PriorityT,
       confidence: pick(r.confidence, CONFS, "Medium") as ConfidenceT,
+      summary: str(r.summary)?.slice(0, 500),
       theme: str(r.theme) ?? "",
     });
   }

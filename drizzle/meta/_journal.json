@@ -64,6 +64,27 @@
       "when": 1793558608333,
       "tag": "0008_audio_briefings",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795564800000,
+      "tag": "0009_beta_invitations",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795564801000,
+      "tag": "0010_beta_ai_usage",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795564802000,
+      "tag": "0011_trial_output_kinds",
+      "breakpoints": true
     }
   ]
 }

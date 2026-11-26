@@ -1,3 +1,4 @@
+import { outputTrial } from "@/lib/ai/beta-trial";
 import Link from "next/link";
 import { and, count, desc, eq, gt } from "drizzle-orm";
 import { getDb, schema } from "@/db";
@@ -33,10 +34,11 @@ export default async function BriefingsPage() {
     .sort((a, c) => c.mentions - a.mentions);
 
   const ai = await getAiKeyStatus(wsId);
+  const trial = await outputTrial(wsId, "audio");
   const voice = await voiceKeyFor(wsId);
   const writer = ai.using === "workspace" ? PROVIDERS[ai.provider].name : "Google Gemini";
   const aiNote =
-    ai.using === "none"
+    trial ? "Trial includes script and voices. A playable briefing uses one allowance." : ai.using === "none"
       ? null
       : voice
         ? ai.using === "workspace" && ai.provider !== "gemini"
@@ -78,17 +80,18 @@ export default async function BriefingsPage() {
         {KEEP_DAYS} days after it was made.
       </div>
 
+      {canEdit && trial && <p role="status" className="mb-4 text-sm">Workspace trial · {trial.remaining} of 2 briefings available · up to 3 minutes each.</p>}
       {canEdit ? (
-        ai.using === "none" ? (
+        (trial ? !trial.key || trial.remaining === 0 : ai.using === "none") ? (
           <div className="mb-6 rounded-[var(--radius-card)] border border-border bg-surface p-5 text-[13px] text-muted shadow-[var(--shadow)]">
-            This workspace has no AI key yet. Its owner can add one in <Link href="/integrations#ai" className="font-semibold text-indigo">Integrations → AI</Link>.
+            {trial ? (trial.key ? "Trial briefings are used or reserved. To generate more, connect a key in" : "Trial provider setup is pending. Alternatively, connect a key in") : "This workspace needs an AI key. Its owner can add one in"} <Link href="/integrations#ai" className="font-semibold text-indigo">Integrations → AI</Link>.
           </div>
         ) : themes.length === 0 ? (
           <div className="mb-6 rounded-[var(--radius-card)] border border-border bg-surface p-5 text-[13px] text-muted shadow-[var(--shadow)]">
             There are no themes with approved feedback yet. Add and approve some feedback first — then come back to turn it into a briefing.
           </div>
         ) : (
-          <BriefingCreator themes={themes} aiNote={aiNote} dailyLimit={DAILY_LIMIT} busy={pending} />
+          <BriefingCreator trial={Boolean(trial)} themes={themes} aiNote={aiNote} dailyLimit={DAILY_LIMIT} busy={pending} />
         )
       ) : (
         <p className="mb-6 text-[12.5px] text-muted">You can listen to and download briefings. Making new ones is for the workspace&apos;s editors.</p>

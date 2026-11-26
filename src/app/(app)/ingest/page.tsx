@@ -161,7 +161,7 @@ export default function IngestPage() {
         </div>
         <div className="mt-5 flex gap-2.5">
           <Link
-            href="/register?tab=review"
+            href={result.totalItems > 0 ? "/register?tab=review&insight=1" : "/register?tab=review"}
             className="rounded-[var(--radius-btn)] bg-indigo px-4 py-2 text-[13px] font-semibold text-white hover:brightness-110"
           >
             View in Register →

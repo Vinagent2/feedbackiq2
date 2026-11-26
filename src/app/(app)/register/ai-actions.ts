@@ -1,7 +1,10 @@
 "use server";
 
 import { withWorkspaceAi } from "@/lib/ai/with-workspace-ai";
-import { currentAiKey } from "@/lib/ai/ai-context";
+import { betaEnabled } from "@/lib/beta-access";
+import { getAiKeyStatus, betaTrialKey } from "@/lib/ai/workspace-key";
+import { reserveTrialItem, releaseTrialItem, settleTrialItem, TrialLimitError } from "@/lib/ai/beta-trial";
+import { currentAiKey, withAiKey } from "@/lib/ai/ai-context";
 import { revalidatePath } from "next/cache";
 import { and, count, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
@@ -49,12 +52,13 @@ export type AiRunResult = {
  * when NOTHING succeeded, so a run that classified 5 of 40 items looked like a
  * clean success and left 35 stuck on "Awaiting AI" with no explanation.
  */
-async function runAiAnalysisInner(itemIds?: string[]): Promise<AiRunResult> {
+async function runAiAnalysisInner(itemIds?: string[], fundedWorkspace?: string): Promise<AiRunResult> {
   const started = Date.now();
   try {
     const ctx = await requireCapability("edit");
     const user = ctx.user;
     const ws = ctx.workspace;
+    if (fundedWorkspace && fundedWorkspace !== ws.id) throw Error("Workspace changed. Please retry.");
     const db = await getDb();
 
     const gate = await guardAiRun("ai.classify", ws.id, user, currentAiKey()?.source ?? "platform");
@@ -124,7 +128,7 @@ async function runAiAnalysisInner(itemIds?: string[]): Promise<AiRunResult> {
     let duplicatesSkipped = 0;
 
     /** Find-or-create a theme by title, keeping the local caches in step. */
-    const resolveTheme = async (title: string): Promise<string | null> => {
+    const resolveTheme = async (tx: Parameters<Parameters<typeof db.transaction>[0]>[0], title: string, summary?: string): Promise<string | null> => {
       const t = title.trim();
       if (!t || t.toLowerCase() === "new") return null;
       const hit = themeByTitle.get(t.toLowerCase());
@@ -138,9 +142,9 @@ async function runAiAnalysisInner(itemIds?: string[]): Promise<AiRunResult> {
         themeByTitle.set(t.toLowerCase(), near.id);
         return near.id;
       }
-      const [nt] = await db
+      const [nt] = await tx
         .insert(schema.themes)
-        .values({ workspaceId: ws.id, title: t, isEmerging: true })
+        .values({ workspaceId: ws.id, title: t, summary, isEmerging: true })
         .returning({ id: schema.themes.id, title: schema.themes.title });
       themeByTitle.set(nt.title.toLowerCase(), nt.id);
       themeRows.push({ id: nt.id, title: nt.title });
@@ -185,7 +189,12 @@ async function runAiAnalysisInner(itemIds?: string[]): Promise<AiRunResult> {
         timedOut = true;
         break;
       }
+      let reservation: string | undefined;
       try {
+        if (fundedWorkspace) {
+          reservation = await reserveTrialItem(ws.id, parent.id);
+          if (!reservation) continue;
+        }
         const found = await extractFeedbackItems(
           parent.quote,
           themeRows.map((t) => t.title),
@@ -206,17 +215,10 @@ async function runAiAnalysisInner(itemIds?: string[]): Promise<AiRunResult> {
         const dupes = found.length - fresh.length;
         duplicatesSkipped += dupes;
 
-        // Resolve themes before opening the transaction — creating a theme is
-        // idempotent by title, so it is safe outside and keeps the write short.
-        const withThemes: { f: (typeof fresh)[number]; themeId: string | null }[] = [];
-        for (const f of fresh) withThemes.push({ f, themeId: await resolveTheme(f.theme) });
-
-        // Insert the children and retire the container in ONE transaction.
-        // Previously the container was discarded only AFTER every insert, so a
-        // run killed in between (time budget, rate limit) left the container
-        // queued and the next run split it all over again — duplicates with no
-        // duplicate import involved.
         await db.transaction(async (tx) => {
+          if (reservation) await settleTrialItem(tx, ws.id, reservation, fresh.length);
+          const withThemes: { f: (typeof fresh)[number]; themeId: string | null }[] = [];
+          for (const f of fresh) withThemes.push({ f, themeId: await resolveTheme(tx, f.theme, f.summary) });
           if (withThemes.length) {
             await tx.insert(schema.feedbackItems).values(
               withThemes.map(({ f, themeId }) => ({
@@ -266,6 +268,8 @@ async function runAiAnalysisInner(itemIds?: string[]): Promise<AiRunResult> {
         split++;
         extracted += fresh.length;
       } catch (e) {
+        if (reservation) await releaseTrialItem(reservation);
+        if (e instanceof TrialLimitError) { firstError = e.message; break; }
         if (e instanceof GeminiRateLimitError) {
           rateLimited = true;
           throttleAdvice = e.advice;
@@ -289,17 +293,25 @@ async function runAiAnalysisInner(itemIds?: string[]): Promise<AiRunResult> {
         timedOut = true;
         break;
       }
+      let reservation: string | undefined;
       try {
+        if (fundedWorkspace) {
+          reservation = await reserveTrialItem(ws.id, it.id);
+          if (!reservation) continue;
+        }
         const c = await classifyItem(it.quote, themeRows.map((t) => t.title), areaNames);
 
+        await db.transaction(async tx => {
+          if (reservation) await settleTrialItem(tx, ws.id, reservation, 1);
         // Match an existing theme, or auto-create a new one (deduped by title).
         let themeId = themeByTitle.get(c.theme.toLowerCase()) ?? null;
         if (!themeId && ws && c.theme && c.theme.toLowerCase() !== "new") {
-          const [nt] = await db
+          const [nt] = await tx
             .insert(schema.themes)
             .values({
               workspaceId: ws.id,
               title: c.theme,
+              summary: c.summary ?? null,
               type: c.type,
               sentiment: c.sentiment,
               priority: c.severity,
@@ -311,7 +323,7 @@ async function runAiAnalysisInner(itemIds?: string[]): Promise<AiRunResult> {
           themeRows.push({ id: nt.id, title: nt.title });
         }
 
-        await db
+          const saved = await tx
           .update(schema.feedbackItems)
           .set({
             type: c.type,
@@ -323,11 +335,15 @@ async function runAiAnalysisInner(itemIds?: string[]): Promise<AiRunResult> {
             // showing the Awaiting AI chip even though the AI has run.
             reviewReason: c.confidence === "Low" ? "low confidence" : null,
           })
-          .where(and(eq(schema.feedbackItems.workspaceId, ws.id), eq(schema.feedbackItems.id, it.id)));
+          .where(and(eq(schema.feedbackItems.workspaceId, ws.id), eq(schema.feedbackItems.id, it.id))).returning({id: schema.feedbackItems.id});
+          if (!saved.length) throw Error("The feedback item no longer exists.");
+        });
         processed++;
         consecutiveThrottles = 0;
         // Pacing + retry are handled centrally in lib/ai/client.ts.
       } catch (e) {
+        if (reservation) await releaseTrialItem(reservation);
+        if (e instanceof TrialLimitError) { firstError = e.message; break; }
         if (e instanceof GeminiRateLimitError) {
           // Being throttled isn't a failure of THIS item — the allowance simply
           // ran out. Leave it unclassified so it's picked up next run.
@@ -366,7 +382,7 @@ async function runAiAnalysisInner(itemIds?: string[]): Promise<AiRunResult> {
     if (rateLimited) {
       error =
         "hit the AI provider's rate limit. Wait about a minute, then run again to continue.";
-    } else if (failed > 0) {
+    } else if (firstError) {
       error = firstError;
     }
 
@@ -388,5 +404,14 @@ async function runAiAnalysisInner(itemIds?: string[]): Promise<AiRunResult> {
 
 /** Runs on the current workspace's AI key (see lib/ai/with-workspace-ai.ts). */
 export async function runAiAnalysis(itemIds?: string[]): Promise<AiRunResult> {
+  if (betaEnabled()) {
+    const ctx = await requireCapability("edit");
+    const status = await getAiKeyStatus(ctx.workspace.id);
+    if (!status.hasOwnKey) {
+      const key = betaTrialKey();
+      if (!key) return {processed: 0, failed: 0, remaining: 0, error: "Workspace trial analysis is awaiting provider setup."};
+      return withAiKey(key, () => runAiAnalysisInner(itemIds, ctx.workspace.id));
+    }
+  }
   return withWorkspaceAi((error) => ({ processed: 0, failed: 0, remaining: 0, error }), () => runAiAnalysisInner(itemIds));
 }

@@ -6,6 +6,7 @@ export type Classification = {
   sentiment: SentimentT;
   severity: PriorityT;
   confidence: ConfidenceT;
+  summary?: string;
   theme: string; // an existing theme title, or "NEW"
 };
 
@@ -19,7 +20,7 @@ export async function classifyItem(
   areas: string[],
 ): Promise<Classification> {
   const prompt = `You are a product-feedback analyst. Classify the single piece of customer feedback below.
-Return ONLY a JSON object with keys: type, sentiment, severity, confidence, theme.
+Return ONLY a JSON object with keys: type, sentiment, severity, confidence, theme, summary. For a new theme, supply a one-sentence summary grounded in this quote.
 - type: exactly one of ${TYPES.join(", ")}
 - sentiment: exactly one of ${SENTS.join(", ")}
 - severity: exactly one of ${PRIOS.join(", ")} (how urgent/impactful)
@@ -36,6 +37,7 @@ Feedback: """${quote.slice(0, 2000)}"""`;
     typeof v === "string" && allowed.includes(v) ? v : def;
 
   return {
+    summary: typeof r.summary === "string" ? r.summary.trim().slice(0, 500) : undefined,
     type: pick(r.type, TYPES, "Feature") as FeedbackTypeT,
     sentiment: pick(r.sentiment, SENTS, "Neutral") as SentimentT,
     severity: pick(r.severity, PRIOS, "Medium") as PriorityT,
