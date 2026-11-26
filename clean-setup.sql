@@ -351,3 +351,15 @@ CREATE TABLE IF NOT EXISTS beta_invitations (
   expires_at timestamptz NOT NULL
 );--> statement-breakpoint
 ALTER TABLE beta_invitations ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE beta_ai_usage (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  item_id uuid NOT NULL,
+  units integer NOT NULL CHECK (units BETWEEN 1 AND 50),
+  reserved_at timestamptz NOT NULL DEFAULT now(),
+  settled boolean NOT NULL DEFAULT false,
+  kind text NOT NULL DEFAULT 'feedback' CHECK (kind IN ('feedback','digest','audio')),
+  UNIQUE(workspace_id, item_id)
+);
+ALTER TABLE beta_ai_usage ENABLE ROW LEVEL SECURITY;
