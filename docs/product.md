@@ -1,7 +1,7 @@
 # Product, users and capabilities
 
 ## Product
-Insight Hub helps teams consolidate customer feedback from multiple sources, group related requests and problems, inspect evidence and support roadmap decisions. The owner’s stated intent is an invite-only showcase, with internal-first origins and possible future SaaS. ‘AI suggests; people decide’ is a product principle, not a guarantee that every historical record was manually reviewed.
+Insight Hub helps teams consolidate customer feedback from multiple sources, group related requests and problems, inspect evidence and support roadmap decisions. The product started as an invite-only showcase. The owner now intends to explore a controlled private beta and eventual commercial SaaS; self-service onboarding remains a separate draft PR, not a confirmed production release. ‘AI suggests; people decide’ is a product principle, not a guarantee that every historical record was manually reviewed.
 
 ## Main journeys and status
 | Area | Current implementation / caveat |

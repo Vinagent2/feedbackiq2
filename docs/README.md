@@ -2,6 +2,8 @@
 
 **Prepared:** 17 November 2026. **Repository:** `vinnz-lab/feedbackiq` (Insight Hub was previously FeedbackIQ). Code inspected at `main` commit `6957118a4eec38edeabf15e429eebec2c4ec808c`; CI trial at `ci-tests` commit `b0b37eaad2d8ec613837d0290aec5de1068846ef`. Re-check branch heads and deployment status before acting.
 
+**Status update, 18 December 2026:** PR #22 was merged into `main` at `6bd357c55ecf38c4bbaa4ef3a6bcf9ce73b8e0ce`, bringing the CI workflow and browser tests into `main`. The private-beta onboarding work is still a separate draft [PR #23](https://github.com/vinnz-lab/feedbackiq/pull/23), not proof of a released feature. Most other pages describe the November snapshot; verify code and environment before relying on them.
+
 **Evidence labels:** **Code** = observed in the named snapshot; **Reported** = user or prior discussion reported it; **Proposed** = an idea, not confirmed implemented; **Unknown** = needs verification. Code is not proof of the live deployment’s configuration or data.
 
 ## Documentation index

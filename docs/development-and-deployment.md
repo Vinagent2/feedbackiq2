@@ -4,7 +4,7 @@
 Confirm branch, environment, current commits, PRs and the intended database. Never assume the sample database is disposable merely because it is local. Keep existing files and data; take an appropriate backup before destructive work.
 
 ## Local development — overview
-Requirements are Node.js and npm; CI branch uses Node 24. On a fresh local checkout, `npm ci` installs locked dependencies and `npm run dev` starts the app. Local PGlite is selected when `DATABASE_URL` is unset; its directory defaults to `./.pglite` or uses `PGLITE_DIR`.
+Requirements are Node.js and npm; the workflow on `main` uses Node 24 at commit `6bd357c`. On a fresh local checkout, `npm ci` installs locked dependencies and `npm run dev` starts the app. Local PGlite is selected when `DATABASE_URL` is unset; its directory defaults to `./.pglite` or uses `PGLITE_DIR`.
 
 **Destructive setup:** `scripts/db-setup.ts` recursively deletes that target directory before migrations and sample seeding. Only use it after verifying the exact path and confirming nothing needs retaining. Do not run `bootstrap.sql` or `clean-setup.sql` against an existing production database; deployment setup SQL has different assumptions and requires review.
 

@@ -1,7 +1,7 @@
 # Security, integrations and sensitive operations
 
 ## Data protection
-- Preserve workspace separation: membership, workspace-scoped queries and server-side capability checks. Database RLS/grants in the live Supabase environment are **not independently verified**; inspect them before claiming complete database-level isolation.
+- Preserve workspace separation through membership, workspace-scoped queries and server-side capability checks. In a 24 November read-only audit of the live Supabase project, 20 public tables had RLS enabled and no row policies; table grants to `anon` and `authenticated` did not by themselves allow row access under default-deny RLS. The app database role and full app-level tenant isolation were not established. Recheck current policies, grants and effective roles before making security claims.
 - Real auth is Supabase-backed; dev profile selection requires `ALLOW_DEV_LOGIN=true` and must not be exposed on a public deployment. The code fails closed when auth is unconfigured and dev login is off.
 - `AI_KEYS_SECRET` protects stored integration credentials and some share-token material. Changing or losing it can make encrypted values unreadable. Record where it is managed, never the value.
 - Share and webhook addresses are bearer credentials. Never paste full links into documentation or screenshots. Digest shares may contain quotes and customer names; roadmap shares have a narrower disclosure surface. Revocation/regeneration invalidates the previous link.

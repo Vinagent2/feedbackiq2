@@ -9,6 +9,8 @@
 - **8–11 November:** CI/Playwright trial work and PR #22; local browser tests passed, then Windows browser-launch problems were reported. Local webhook test’s address rotation is a safety concern.
 - **11 November:** User preferred concise summary-result messages while keeping the cooldown. Change was committed to `main`; user reported deployment completed.
 - **17 November:** Owner chose handover documentation in the same repository, preview first, without overwriting existing resources or committing before approval.
+- **24 November:** PR #22 merged the CI workflow and Playwright smoke tests into `main`.
+- **26 November:** The desired release path was a restricted private beta on a separate deployed URL, with isolated Auth and database, separate credentials and synthetic data before merging onboarding. First value is an approved theme supported by the team’s own feedback, not sample use alone. [PR #23](https://github.com/vinnz-lab/feedbackiq/pull/23) remained draft when checked on 18 December; hosted acceptance was not established by this documentation update.
 
 ## Original requirements versus reality
 The PRD envisaged direct audio/video upload, email forwarding, vector-based semantic deduplication, editable per-evidence controls, and richer workflows. These cannot be assumed to exist today. Direct audio/video upload is currently hidden in the inspected UI; some server support remains. Original numeric quality, performance and cost targets are aspirations, not verified results. Read the historical PRD for full requirements and use the code/status matrix to identify gaps.
